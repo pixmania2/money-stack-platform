@@ -1,0 +1,39 @@
+# Common
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+coverage/
+tmp/
+# never commit real data
+data/private/
+*.pdf.local
+
+# go
+bin/
+*.test
+*.out
+cover.out
+vendor/
+
+# node
+node_modules/
+dist/
+build/
+.next/
+playwright-report/
+test-results/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/

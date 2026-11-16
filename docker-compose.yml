@@ -1,0 +1,62 @@
+# Money Stack: local shared infrastructure.
+# Default:          docker compose up -d                  -> postgres + otel-lgtm
+# With event bus:   docker compose --profile events up -d -> + redpanda + console
+name: money-stack
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${PG_USER:-money}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-money}
+      POSTGRES_DB: ${PG_DB:-money}
+    ports:
+      - "${PG_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-money} -d ${PG_DB:-money}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Grafana + Prometheus + Loki + Tempo + OTel collector in one image (dev only).
+  otel-lgtm:
+    image: grafana/otel-lgtm:latest
+    ports:
+      - "3000:3000"   # Grafana
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+
+  redpanda:
+    profiles: ["events"]
+    image: redpandadata/redpanda:latest
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+      - --schema-registry-addr=internal://0.0.0.0:8081,external://0.0.0.0:18081
+    ports:
+      - "19092:19092"  # Kafka API for apps on the host
+      - "18081:18081"  # Schema Registry
+    volumes:
+      - redpanda:/var/lib/redpanda/data
+
+  console:
+    profiles: ["events"]
+    image: redpandadata/console:latest
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      KAFKA_SCHEMAREGISTRY_ENABLED: "true"
+      KAFKA_SCHEMAREGISTRY_URLS: http://redpanda:8081
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redpanda
+
+volumes:
+  pgdata:
+  redpanda:
