@@ -122,7 +122,8 @@ paths:
       description: |
         After this succeeds, no entry (of any kind) can have `effective_date` on or before `closed_through`.
         The watermark only moves forward (ADR-0011): a date on or before the current watermark answers
-        `422 close-not-forward`. Close and posting are ordered by a ledger advisory lock, so a posting that
+        `422 close-not-forward`. A date later than today in Asia/Kolkata answers `409 close-in-future`
+        (it may succeed once that day has passed). Close and posting are ordered by a ledger advisory lock, so a posting that
         commits after the close sees the new watermark.
       parameters:
         - $ref: '#/components/parameters/LedgerId'
@@ -499,7 +500,8 @@ components:
     Conflict:
       description: |
         Conflicts with current state: `idempotency-key-reused`, `duplicate-external-ref`, `duplicate-code`,
-        `limit-exceeded`, `account-closed`, `period-closed`, `already-resolved`, `already-reversed`
+        `limit-exceeded`, `account-closed`, `period-closed`, `already-resolved`, `already-reversed`,
+        `close-in-future`
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -629,7 +631,7 @@ components:
         closed_through: { $ref: '#/components/schemas/Date' }
     PeriodClose:
       type: object
-      required: [ledger_id, closed_through, closed_at]
+      required: [ledger_id, closed_through, closed_at, closed_by]
       properties:
         ledger_id: { $ref: '#/components/schemas/Uuid' }
         closed_through: { $ref: '#/components/schemas/Date' }
@@ -638,6 +640,7 @@ components:
             - $ref: '#/components/schemas/Date'
             - type: 'null'
         closed_at: { $ref: '#/components/schemas/Timestamp' }
+        closed_by: { type: string, description: Name of the API key's principal. }
 
     NewAccount:
       type: object
@@ -868,6 +871,7 @@ components:
         - urn:bahi:problem:not-pending
         - urn:bahi:problem:not-reversible
         - urn:bahi:problem:close-not-forward
+        - urn:bahi:problem:close-in-future
         - urn:bahi:problem:idempotency-key-reused
         - urn:bahi:problem:duplicate-external-ref
         - urn:bahi:problem:duplicate-code
@@ -908,6 +912,7 @@ components:
         closed_through: { $ref: '#/components/schemas/Date' }
         resolved_by: { $ref: '#/components/schemas/Uuid' }
         reversed_by: { $ref: '#/components/schemas/Uuid' }
+        today: { $ref: '#/components/schemas/Date' }
       x-extensions:
         unbalanced-entry: [asset, debits_minor, credits_minor]
         unknown-account: [line_no]
@@ -916,6 +921,7 @@ components:
         account-closed: [account_id]
         period-closed: [closed_through]
         close-not-forward: [closed_through]
+        close-in-future: [today]
         already-resolved: [resolved_by]
         already-reversed: [reversed_by]
         validation-failed: [errors]
