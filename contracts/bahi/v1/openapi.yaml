@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Bahi ledger API
-  version: 1.0.0-draft.1
+  version: 1.0.0-draft.2
   summary: Double-entry ledger with two-phase entries, reversals and period close.
   description: |
     Contract for Bahi milestone M1 (ledger core). Source of truth lives in
@@ -19,7 +19,11 @@ info:
       calendar, supplied by the caller and never defaulted. Timestamps are RFC 3339 in UTC.
     - **Idempotency**: every `POST` requires `Idempotency-Key`. Same key and same request returns the
       stored response with `Idempotent-Replayed: true`; same key and a different request answers
-      `409 idempotency-key-reused`. Only successful responses are stored. Keys are kept 7 days (Q10).
+      `409 idempotency-key-reused`. Successes and business outcomes (`409`, `422`) are stored and replayed,
+      so a rejected request stays rejected for that key: use a new key to try again. A request that arrives
+      while the first attempt with the same key is still running answers `409 idempotency-key-in-progress`;
+      retry it later with the same key. `400`, `401` and `5xx` are not stored. Keys are kept 7 days (Q10,
+      ADR-0003 option B).
     - **Errors** are RFC 9457 `application/problem+json` with `type` = `urn:bahi:problem:<slug>` (Q8).
       `422` means the request can never succeed as written; `409` means it conflicts with current state.
     - Reconciliation (`/recon/...`) is milestone M2 and will be added to this version without breaking it.
@@ -470,7 +474,7 @@ components:
 
   headers:
     IdempotentReplayed:
-      description: Present and `true` when this response is a stored replay of an earlier success.
+      description: Present and `true` when this response is a stored replay of an earlier outcome (success or business failure).
       schema: { type: string, enum: ['true'] }
     RetryAfter:
       description: Seconds to wait before retrying with the same Idempotency-Key.
@@ -499,7 +503,7 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
       description: |
-        Conflicts with current state: `idempotency-key-reused`, `duplicate-external-ref`, `duplicate-code`,
+        Conflicts with current state: `idempotency-key-reused`, `idempotency-key-in-progress`, `duplicate-external-ref`, `duplicate-code`,
         `limit-exceeded`, `account-closed`, `period-closed`, `already-resolved`, `already-reversed`,
         `close-in-future`
       content:
@@ -873,6 +877,7 @@ components:
         - urn:bahi:problem:close-not-forward
         - urn:bahi:problem:close-in-future
         - urn:bahi:problem:idempotency-key-reused
+        - urn:bahi:problem:idempotency-key-in-progress
         - urn:bahi:problem:duplicate-external-ref
         - urn:bahi:problem:duplicate-code
         - urn:bahi:problem:limit-exceeded
