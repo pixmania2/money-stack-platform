@@ -1,5 +1,11 @@
 # Changelog
 
+## bahi v1.0.0-draft.2 (2026-12-18)
+
+ADR-0003 option B (owner decision): business outcomes (`409`, `422`) are stored and replayed with the
+same key, not only successes; new problem type `idempotency-key-in-progress` (409) for a duplicate that
+arrives while the first attempt is running. Still a draft, so not a breaking-change event.
+
 ## bahi v1.0.0-draft.1 (2026-12-18)
 
 First draft for owner review (Job 2). Covers Bahi milestone M1: assets, ledgers with the `in-smb-trading`
