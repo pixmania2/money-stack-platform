@@ -72,6 +72,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /ledgers:
     post:
@@ -102,6 +103,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /ledgers/{ledger_id}:
     get:
@@ -189,6 +191,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /accounts/{account_id}:
     get:

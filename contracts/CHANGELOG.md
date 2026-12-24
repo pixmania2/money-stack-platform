@@ -2,8 +2,9 @@
 
 ## bahi v1.0.0-draft.3 (2026-12-24)
 
-Aligned with what Bahi does today; no change to the service. `403 forbidden` is listed on every operation
-(only `POST /entries` had it), with the scope each one needs. Period close lists `503 retry-exhausted`.
+Aligned with what Bahi does. `403 forbidden` is listed on every operation
+(only `POST /entries` had it), with the scope each one needs. Period close lists `503 retry-exhausted`,
+and so do asset, ledger and account creation, which can answer it once Bahi replays them by key.
 Voids are exempt from the close watermark (owner decision T6, invariant 7). `403` and `404` are named among
 the answers that are not stored under an `Idempotency-Key`. Still a draft, so not a breaking-change event.
 
