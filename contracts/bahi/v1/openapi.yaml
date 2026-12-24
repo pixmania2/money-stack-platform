@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Bahi ledger API
-  version: 1.0.0-draft.2
+  version: 1.0.0-draft.3
   summary: Double-entry ledger with two-phase entries, reversals and period close.
   description: |
     Contract for Bahi milestone M1 (ledger core). Source of truth lives in
@@ -22,8 +22,8 @@ info:
       `409 idempotency-key-reused`. Successes and business outcomes (`409`, `422`) are stored and replayed,
       so a rejected request stays rejected for that key: use a new key to try again. A request that arrives
       while the first attempt with the same key is still running answers `409 idempotency-key-in-progress`;
-      retry it later with the same key. `400`, `401` and `5xx` are not stored. Keys are kept 7 days (Q10,
-      ADR-0003 option B).
+      retry it later with the same key. `400`, `401`, `403`, `404` and `5xx` are not stored. Keys are kept
+      7 days (Q10, ADR-0003 option B).
     - **Errors** are RFC 9457 `application/problem+json` with `type` = `urn:bahi:problem:<slug>` (Q8).
       `422` means the request can never succeed as written; `409` means it conflicts with current state.
     - Reconciliation (`/recon/...`) is milestone M2 and will be added to this version without breaking it.
@@ -69,8 +69,10 @@ paths:
               schema: { $ref: '#/components/schemas/Asset' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /ledgers:
     post:
@@ -98,8 +100,10 @@ paths:
               schema: { $ref: '#/components/schemas/CreateLedgerResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /ledgers/{ledger_id}:
     get:
@@ -115,8 +119,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Ledger' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /ledgers/{ledger_id}/close:
     post:
@@ -124,11 +130,15 @@ paths:
       operationId: closePeriod
       summary: Move the ledger's close watermark forward
       description: |
-        After this succeeds, no entry (of any kind) can have `effective_date` on or before `closed_through`.
+        After this succeeds, no new post, pending entry, commit or reversal can have `effective_date` on or
+        before `closed_through`. A void is exempt: it keeps its pending entry's date and changes no posted
+        figure, so a pending entry dated in the closed period can still be voided. Open pending entries do
+        not block a close.
         The watermark only moves forward (ADR-0011): a date on or before the current watermark answers
         `422 close-not-forward`. A date later than today in Asia/Kolkata answers `409 close-in-future`
         (it may succeed once that day has passed). Close and posting are ordered by a ledger advisory lock, so a posting that
-        commits after the close sees the new watermark.
+        commits after the close sees the new watermark. A close that waits too long for that lock answers
+        `503 retry-exhausted`; nothing was stored, so retry with the same key.
       parameters:
         - $ref: '#/components/parameters/LedgerId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -148,10 +158,12 @@ paths:
               schema: { $ref: '#/components/schemas/PeriodClose' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /accounts:
     post:
@@ -176,9 +188,11 @@ paths:
               schema: { $ref: '#/components/schemas/CreateAccountsResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /accounts/{account_id}:
     get:
@@ -194,8 +208,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Account' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /accounts/{account_id}/balance:
     get:
@@ -227,8 +243,10 @@ paths:
                   - $ref: '#/components/schemas/AsOfBalance'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /accounts/{account_id}/statement:
     get:
@@ -265,8 +283,10 @@ paths:
               schema: { $ref: '#/components/schemas/Statement' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /entries:
     post:
@@ -330,8 +350,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Entry' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/RetryExhausted' }
 
   /entries/{entry_id}/commit:
     post:
@@ -361,6 +383,7 @@ paths:
               schema: { $ref: '#/components/schemas/Entry' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -374,7 +397,8 @@ paths:
       summary: Void a pending entry
       description: |
         Creates a `void` entry with no lines that releases the pending amounts. Its `effective_date` is the
-        pending entry's `effective_date` (review question R3).
+        pending entry's `effective_date` (review question R3), even if that date is in a closed period by
+        now: a void never answers `409 period-closed`.
       parameters:
         - $ref: '#/components/parameters/EntryId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -394,6 +418,7 @@ paths:
               schema: { $ref: '#/components/schemas/Entry' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -428,6 +453,7 @@ paths:
               schema: { $ref: '#/components/schemas/Entry' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -442,6 +468,10 @@ components:
       description: |
         Static API key issued by the operator command (design Q5): `Authorization: Bearer <key>`.
         The key identifies the tenant. OIDC may replace this later without changing any path or body.
+
+        A key carries scopes. Without the scope an operation needs, the answer is `403 forbidden`:
+        `ledger:read` for every `GET`, `ledger:close` for `closePeriod`, and `ledger:write` for every
+        other `POST`. No scope includes another.
 
   parameters:
     IdempotencyKey:
@@ -477,7 +507,7 @@ components:
       description: Present and `true` when this response is a stored replay of an earlier outcome (success or business failure).
       schema: { type: string, enum: ['true'] }
     RetryAfter:
-      description: Seconds to wait before retrying with the same Idempotency-Key.
+      description: Seconds to wait before retrying; a `POST` keeps the same Idempotency-Key.
       schema: { type: integer, minimum: 1 }
 
   responses:
@@ -492,7 +522,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: '`forbidden` (reserved: SYSTEM_ONLY accounts are not enforced in M1, design Q12)'
+      description: '`forbidden`: the API key lacks the scope this operation needs'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -517,7 +547,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     RetryExhausted:
-      description: '`retry-exhausted`: safe to retry with the same Idempotency-Key'
+      description: '`retry-exhausted`: the service is busy and nothing was stored. Safe to retry; send a `POST` again with the same Idempotency-Key'
       headers:
         Retry-After: { $ref: '#/components/headers/RetryAfter' }
       content:
