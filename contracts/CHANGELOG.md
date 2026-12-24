@@ -1,5 +1,12 @@
 # Changelog
 
+## bahi v1.0.0-draft.3 (2026-12-24)
+
+Aligned with what Bahi does today; no change to the service. `403 forbidden` is listed on every operation
+(only `POST /entries` had it), with the scope each one needs. Period close lists `503 retry-exhausted`.
+Voids are exempt from the close watermark (owner decision T6, invariant 7). `403` and `404` are named among
+the answers that are not stored under an `Idempotency-Key`. Still a draft, so not a breaking-change event.
+
 ## bahi v1.0.0-draft.2 (2026-12-18)
 
 ADR-0003 option B (owner decision): business outcomes (`409`, `422`) are stored and replayed with the
