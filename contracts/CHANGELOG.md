@@ -1,5 +1,11 @@
 # Changelog
 
+## bahi v1.0.0-draft.4 (2026-12-24)
+
+`SYSTEM_ONLY` is enforced (design Q12, bahi spec M2-13). Posting, reserving, committing, voiding or reversing
+an entry with a line on such an account needs the scope `ledger:system` as well as `ledger:write`. The answer
+without it is `403 forbidden` with `account_id` and `line_no`. Still a draft, so not a breaking-change event.
+
 ## bahi v1.0.0-draft.3 (2026-12-24)
 
 Aligned with what Bahi does. `403 forbidden` is listed on every operation
